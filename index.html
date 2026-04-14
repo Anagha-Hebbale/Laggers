@@ -1,0 +1,838 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>Car Simulator: Oil, Temp & Vibration</title>
+  <style>
+    body {
+      margin: 0;
+      overflow: hidden;
+      font-family: 'Segoe UI', 'Arial', sans-serif;
+      background-color: #111;
+    }
+    #dashboard {
+      position: absolute;
+      bottom: 30px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 30px;
+      background: rgba(0,0,0,0.75);
+      padding: 20px 40px;
+      border-radius: 60px;
+      backdrop-filter: blur(10px);
+      border: 1px solid #3a4a6a;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.7);
+      z-index: 20;
+      color: white;
+      font-weight: 600;
+      pointer-events: none;
+    }
+    .gauge {
+      text-align: center;
+      min-width: 100px;
+    }
+    .gauge-label {
+      font-size: 14px;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      color: #aab9d4;
+      margin-bottom: 6px;
+    }
+    .gauge-value {
+      font-size: 36px;
+      font-family: 'Courier New', monospace;
+      font-weight: bold;
+      text-shadow: 0 0 15px currentColor;
+      line-height: 1.2;
+    }
+    .gauge-unit {
+      font-size: 14px;
+      color: #8899bb;
+      margin-left: 4px;
+    }
+    #speed .gauge-value { color: #3bc7ff; }
+    #distance .gauge-value { color: #b0ff95; }
+    #oil .gauge-value { color: #ffd966; }
+    #temp .gauge-value { color: #ff8a5c; }
+
+    #controls {
+      position: absolute;
+      bottom: 140px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 25px;
+      z-index: 30;
+      pointer-events: none;
+    }
+    .btn {
+      pointer-events: auto;
+      padding: 16px 40px;
+      font-size: 22px;
+      font-weight: bold;
+      border: none;
+      border-radius: 50px;
+      cursor: pointer;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.6);
+      transition: all 0.1s ease;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      border: 1px solid rgba(255,255,255,0.2);
+    }
+    #accelerate {
+      background: #2e7d32;
+      color: white;
+      box-shadow: 0 0 20px #2e7d32aa;
+    }
+    #accelerate:hover {
+      background: #3c9a40;
+      transform: scale(1.02);
+    }
+    #accelerate:active {
+      background: #1e5e21;
+      transform: scale(0.98);
+    }
+    #brake {
+      background: #b71c1c;
+      color: white;
+      box-shadow: 0 0 20px #b71c1caa;
+    }
+    #brake:hover {
+      background: #d32f2f;
+      transform: scale(1.02);
+    }
+    #brake:active {
+      background: #8e0000;
+      transform: scale(0.98);
+    }
+
+    #right-panel {
+      position: absolute;
+      top: 20px;
+      right: 20px;
+      z-index: 40;
+      pointer-events: none;
+    }
+
+    #oil-selector {
+      background: rgba(10,15,25,0.8);
+      padding: 18px 24px;
+      border-radius: 20px;
+      backdrop-filter: blur(8px);
+      color: white;
+      border: 1px solid #2c3e5c;
+      pointer-events: auto;
+      box-shadow: 0 4px 15px black;
+      margin-bottom: 20px;
+    }
+    #oil-selector h3 {
+      margin: 0 0 15px 0;
+      color: #ffd966;
+      text-align: center;
+      font-weight: 400;
+      letter-spacing: 2px;
+    }
+    .oil-option {
+      display: block;
+      margin: 10px 0;
+      cursor: pointer;
+      font-size: 18px;
+    }
+    .oil-option input {
+      margin-right: 10px;
+      transform: scale(1.2);
+      accent-color: #ffaa00;
+    }
+    #vibration-warning {
+      margin-top: 15px;
+      padding: 8px 12px;
+      background: #550000aa;
+      border-radius: 30px;
+      text-align: center;
+      color: #ff9090;
+      font-weight: bold;
+      border: 1px solid #ff4f4f;
+      display: none;
+    }
+
+    /* Engine Panel */
+    #engine-panel {
+      background: transparent;
+      padding: 20px;
+      border-radius: 20px;
+      backdrop-filter: blur(8px);
+      border: 2px solid #444;
+      pointer-events: none;
+      transition: border-color 0.3s;
+    }
+    
+    /* Vibration shake animation */
+    @keyframes engineShake {
+      0% { transform: translate(0, 0); }
+      10% { transform: translate(-2px, -1px); }
+      20% { transform: translate(2px, 1px); }
+      30% { transform: translate(-1px, 2px); }
+      40% { transform: translate(1px, -2px); }
+      50% { transform: translate(-2px, -1px); }
+      60% { transform: translate(2px, 1px); }
+      70% { transform: translate(-1px, -1px); }
+      80% { transform: translate(1px, 1px); }
+      90% { transform: translate(-1px, 0); }
+      100% { transform: translate(0, 0); }
+    }
+    
+    #engine-panel.vibrating {
+      animation: engineShake 0.05s infinite;
+      border-color: #ff4f4f;
+      box-shadow: 0 0 20px rgba(255, 80, 80, 0.5);
+    }
+    
+    #engine-gif-container {
+      width: 320px;
+      height: 240px;
+      position: relative;
+      border-radius: 10px;
+      overflow: hidden;
+      background: transparent;
+    }
+    #engine-gif {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      position: absolute;
+      top: 0;
+      left: 0;
+      mix-blend-mode: screen;
+    }
+    #engine-static {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      position: absolute;
+      top: 0;
+      left: 0;
+    }
+
+    #status-tip {
+      position: absolute;
+      bottom: 220px;
+      left: 50%;
+      transform: translateX(-50%);
+      color: #ddd;
+      background: #00000060;
+      padding: 6px 20px;
+      border-radius: 30px;
+      font-size: 16px;
+      backdrop-filter: blur(4px);
+      z-index: 25;
+      pointer-events: none;
+      border: 1px solid #5f7f9f;
+    }
+    #reset-btn {
+      position: absolute;
+      bottom: 20px;
+      right: 20px;
+      background: #444;
+      color: white;
+      border: none;
+      padding: 10px 20px;
+      border-radius: 30px;
+      cursor: pointer;
+      z-index: 50;
+      font-size: 14px;
+      backdrop-filter: blur(4px);
+      background: rgba(60,60,80,0.8);
+      border: 1px solid #778899;
+    }
+    #reset-btn:hover {
+      background: rgba(80,80,120,0.9);
+    }
+
+    @media (max-width: 900px) {
+      #dashboard { gap: 15px; padding: 15px 20px; }
+      .gauge { min-width: 70px; }
+      .gauge-value { font-size: 24px; }
+      #controls { bottom: 100px; }
+      #engine-gif-container { width: 240px; height: 180px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="right-panel">
+    <div id="oil-selector">
+      <h3>🛢️ OIL LEVEL (Manual Override)</h3>
+      <label class="oil-option">
+        <input type="radio" name="oil" value="full" checked> Full (100%)
+      </label>
+      <label class="oil-option">
+        <input type="radio" name="oil" value="low20"> Low (-20%)
+      </label>
+      <label class="oil-option">
+        <input type="radio" name="oil" value="low50"> Critical (-50%)
+      </label>
+      <div id="vibration-warning">⚠️ ENGINE VIBRATION ⚠️</div>
+    </div>
+
+    <!-- Engine Display -->
+    <div id="engine-panel">
+      <div id="engine-gif-container">
+        <img id="engine-static" src="assets/engine-cycle.png" alt="Engine Stopped">
+        <img id="engine-gif" src="assets/engine-cycle.gif" alt="Engine Running" style="display: none;">
+      </div>
+    </div>
+  </div>
+
+  <div id="dashboard">
+    <div class="gauge" id="speed">
+      <div class="gauge-label">SPEED</div>
+      <div class="gauge-value">0<span class="gauge-unit">km/h</span></div>
+    </div>
+    <div class="gauge" id="distance">
+      <div class="gauge-label">DISTANCE</div>
+      <div class="gauge-value">0.0<span class="gauge-unit">km</span></div>
+    </div>
+    <div class="gauge" id="oil">
+      <div class="gauge-label">OIL LEVEL</div>
+      <div class="gauge-value">100<span class="gauge-unit">%</span></div>
+    </div>
+    <div class="gauge" id="temp">
+      <div class="gauge-label">TEMP</div>
+      <div class="gauge-value">25<span class="gauge-unit">°C</span></div>
+    </div>
+  </div>
+
+  <div id="controls">
+    <button class="btn" id="accelerate">🏎️ Accelerate</button>
+    <button class="btn" id="brake">🛑 Brake</button>
+  </div>
+  <div id="status-tip">Hold Accelerate to drive • Brake to slow down</div>
+  <button id="reset-btn">🔄 Reset Simulation</button>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.128.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.128.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+    import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
+
+    // --- Engine Control ---
+    const engineGif = document.getElementById('engine-gif');
+    const engineStatic = document.getElementById('engine-static');
+    const enginePanel = document.getElementById('engine-panel');
+    let isEngineRunning = false;
+    
+    function playEngineGif() {
+      if (!isEngineRunning) {
+        isEngineRunning = true;
+        engineStatic.style.display = 'none';
+        engineGif.style.display = 'block';
+        const currentSrc = engineGif.src;
+        engineGif.src = '';
+        engineGif.src = currentSrc;
+      }
+    }
+    
+    function stopEngineGif() {
+      if (isEngineRunning) {
+        isEngineRunning = false;
+        engineGif.style.display = 'none';
+        engineStatic.style.display = 'block';
+      }
+    }
+
+    function updateEngineVibration(isVibrating) {
+      if (isVibrating) {
+        enginePanel.classList.add('vibrating');
+      } else {
+        enginePanel.classList.remove('vibrating');
+      }
+    }
+
+    // --- Three.js Scene Setup ---
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x111122);
+    
+    const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 1000);
+    camera.position.set(5, 3, 8);
+    camera.lookAt(0, 0.5, 0);
+    
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    document.body.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.05;
+    controls.autoRotate = false;
+    controls.enableZoom = true;
+    controls.target.set(0, 0.8, 0);
+    controls.maxPolarAngle = Math.PI / 2.3;
+
+    // Lighting
+    const ambientLight = new THREE.AmbientLight(0x404060, 0.8);
+    scene.add(ambientLight);
+    
+    const dirLight = new THREE.DirectionalLight(0xfff5e6, 1.8);
+    dirLight.position.set(5, 12, 8);
+    dirLight.castShadow = true;
+    dirLight.receiveShadow = true;
+    dirLight.shadow.mapSize.width = 2048;
+    dirLight.shadow.mapSize.height = 2048;
+    const d = 15;
+    dirLight.shadow.camera.left = -d;
+    dirLight.shadow.camera.right = d;
+    dirLight.shadow.camera.top = d;
+    dirLight.shadow.camera.bottom = -d;
+    dirLight.shadow.camera.near = 1;
+    dirLight.shadow.camera.far = 30;
+    dirLight.shadow.bias = -0.001;
+    scene.add(dirLight);
+    
+    const backLight = new THREE.PointLight(0x446688, 0.6);
+    backLight.position.set(-3, 4, -5);
+    scene.add(backLight);
+    
+    const fillLight = new THREE.PointLight(0x88aacc, 0.5);
+    fillLight.position.set(4, 3, 5);
+    scene.add(fillLight);
+    
+    // Environment map
+    const rgbeLoader = new RGBELoader();
+    rgbeLoader.load('https://threejs.org/examples/textures/equirectangular/venice_sunset_1k.hdr', (texture) => {
+      texture.mapping = THREE.EquirectangularReflectionMapping;
+      scene.environment = texture;
+    });
+
+    // Ground and road
+    const roadLength = 40;
+    const roadWidth = 6;
+    
+    const roadGeo = new THREE.PlaneGeometry(roadWidth, roadLength);
+    const roadMat = new THREE.MeshStandardMaterial({ color: 0x333a44, roughness: 0.7, metalness: 0.1 });
+    const road = new THREE.Mesh(roadGeo, roadMat);
+    road.rotation.x = -Math.PI / 2;
+    road.position.y = 0;
+    road.position.z = 0;
+    road.receiveShadow = true;
+    scene.add(road);
+    
+    const lineMaterial = new THREE.MeshStandardMaterial({ color: 0xffdd99 });
+    for (let i = -18; i <= 18; i += 4) {
+      const line = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.02, 2), lineMaterial);
+      line.position.set(0, 0.02, i);
+      line.receiveShadow = true;
+      scene.add(line);
+    }
+    
+    const edgeMat = new THREE.MeshStandardMaterial({ color: 0xffaa00 });
+    const leftEdge = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.05, roadLength), edgeMat);
+    leftEdge.position.set(-roadWidth/2 + 0.3, 0.03, 0);
+    leftEdge.receiveShadow = true;
+    scene.add(leftEdge);
+    
+    const rightEdge = leftEdge.clone();
+    rightEdge.position.set(roadWidth/2 - 0.3, 0.03, 0);
+    scene.add(rightEdge);
+    
+    const gridHelper = new THREE.GridHelper(50, 20, 0x88aaff, 0x334466);
+    gridHelper.position.y = 0.01;
+    scene.add(gridHelper);
+    
+    function addTree(x, z, size = 1.0) {
+      const treeGroup = new THREE.Group();
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.2 * size, 0.25 * size, 1.5 * size), 
+        new THREE.MeshStandardMaterial({ color: 0x8B4513, roughness: 0.9 }));
+      trunk.position.y = 0.75 * size;
+      trunk.castShadow = true;
+      trunk.receiveShadow = true;
+      treeGroup.add(trunk);
+      
+      const leaves = new THREE.Mesh(new THREE.ConeGeometry(0.8 * size, 1.5 * size, 8), 
+        new THREE.MeshStandardMaterial({ color: 0x2d5a27, roughness: 0.6 }));
+      leaves.position.y = 1.8 * size;
+      leaves.castShadow = true;
+      leaves.receiveShadow = true;
+      treeGroup.add(leaves);
+      
+      treeGroup.position.set(x, 0, z);
+      scene.add(treeGroup);
+    }
+    
+    addTree(-5, -12, 1.0);
+    addTree(5, -8, 0.9);
+    addTree(-5, 8, 1.1);
+    addTree(5, 14, 1.0);
+
+    // Car Model
+    const carGroup = new THREE.Group();
+    carGroup.position.y = 0.35;
+    scene.add(carGroup);
+    
+    function createProperCar() {
+      const group = new THREE.Group();
+      
+      const bodyGeo = new THREE.BoxGeometry(2.4, 0.7, 4.8);
+      const bodyMat = new THREE.MeshStandardMaterial({ 
+        color: 0xcc3300, 
+        roughness: 0.3, 
+        metalness: 0.6,
+        emissive: new THREE.Color(0x220000)
+      });
+      const body = new THREE.Mesh(bodyGeo, bodyMat);
+      body.castShadow = true;
+      body.receiveShadow = true;
+      body.position.y = 0.6;
+      group.add(body);
+      
+      const cabinGeo = new THREE.BoxGeometry(1.6, 0.6, 2.2);
+      const cabinMat = new THREE.MeshStandardMaterial({ 
+        color: 0x1a2a3a, 
+        roughness: 0.2, 
+        metalness: 0.2, 
+        transparent: true, 
+        opacity: 0.75
+      });
+      const cabin = new THREE.Mesh(cabinGeo, cabinMat);
+      cabin.castShadow = true;
+      cabin.receiveShadow = true;
+      cabin.position.y = 1.2;
+      cabin.position.z = -0.2;
+      group.add(cabin);
+      
+      const windowGeo = new THREE.BoxGeometry(1.3, 0.35, 0.1);
+      const windowMat = new THREE.MeshStandardMaterial({ color: 0xaaccff, transparent: true, opacity: 0.5 });
+      const frontWindow = new THREE.Mesh(windowGeo, windowMat);
+      frontWindow.position.set(0, 1.35, 1.0);
+      frontWindow.castShadow = true;
+      group.add(frontWindow);
+      
+      const rearWindow = frontWindow.clone();
+      rearWindow.position.z = -1.4;
+      group.add(rearWindow);
+      
+      const hoodGeo = new THREE.BoxGeometry(2.0, 0.1, 1.2);
+      const hoodMat = new THREE.MeshStandardMaterial({ color: 0x333333, roughness: 0.5, metalness: 0.7 });
+      const hood = new THREE.Mesh(hoodGeo, hoodMat);
+      hood.position.set(0, 0.9, 1.8);
+      hood.castShadow = true;
+      hood.receiveShadow = true;
+      group.add(hood);
+      
+      const lightGeo = new THREE.SphereGeometry(0.18);
+      const lightMat = new THREE.MeshStandardMaterial({ color: 0xfff5e6, emissive: new THREE.Color(0xffaa33), emissiveIntensity: 0.8 });
+      const headlightL = new THREE.Mesh(lightGeo, lightMat);
+      headlightL.position.set(-0.9, 0.75, 2.2);
+      headlightL.castShadow = true;
+      group.add(headlightL);
+      
+      const headlightR = headlightL.clone();
+      headlightR.position.set(0.9, 0.75, 2.2);
+      group.add(headlightR);
+      
+      const tailGeo = new THREE.SphereGeometry(0.15);
+      const tailMat = new THREE.MeshStandardMaterial({ color: 0xff3333, emissive: new THREE.Color(0x550000), emissiveIntensity: 0.6 });
+      const tailL = new THREE.Mesh(tailGeo, tailMat);
+      tailL.position.set(-0.95, 0.7, -2.3);
+      tailL.castShadow = true;
+      group.add(tailL);
+      
+      const tailR = tailL.clone();
+      tailR.position.set(0.95, 0.7, -2.3);
+      group.add(tailR);
+      
+      const wheelGeo = new THREE.CylinderGeometry(0.5, 0.5, 0.4, 24);
+      const wheelMat = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.8 });
+      const rimMat = new THREE.MeshStandardMaterial({ color: 0xccccdd, roughness: 0.3, metalness: 0.9 });
+      
+      const wheelPositions = [
+        [-1.0, 0.4, 1.7],
+        [1.0, 0.4, 1.7],
+        [-1.0, 0.4, -1.7],
+        [1.0, 0.4, -1.7]
+      ];
+      
+      wheelPositions.forEach((pos) => {
+        const wheel = new THREE.Mesh(wheelGeo, wheelMat);
+        wheel.rotation.z = Math.PI / 2;
+        wheel.position.set(pos[0], pos[1], pos[2]);
+        wheel.castShadow = true;
+        wheel.receiveShadow = true;
+        group.add(wheel);
+        
+        const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.41, 8), rimMat);
+        rim.rotation.z = Math.PI / 2;
+        rim.position.set(pos[0], pos[1], pos[2]);
+        rim.castShadow = true;
+        group.add(rim);
+      });
+      
+      const exhaustGeo = new THREE.CylinderGeometry(0.1, 0.1, 0.6);
+      const exhaustMat = new THREE.MeshStandardMaterial({ color: 0x888888, metalness: 0.7, roughness: 0.5 });
+      const exhaust1 = new THREE.Mesh(exhaustGeo, exhaustMat);
+      exhaust1.rotation.x = Math.PI / 2;
+      exhaust1.position.set(-0.7, 0.3, -2.4);
+      exhaust1.castShadow = true;
+      group.add(exhaust1);
+      
+      const exhaust2 = exhaust1.clone();
+      exhaust2.position.set(0.7, 0.3, -2.4);
+      group.add(exhaust2);
+      
+      return group;
+    }
+
+    let carModel = createProperCar();
+    carGroup.add(carModel);
+    
+    const loader = new GLTFLoader();
+    loader.load(
+      'assets/car.glb',
+      (gltf) => {
+        carGroup.remove(carModel);
+        carModel = gltf.scene;
+        carModel.scale.set(95, 95, 95);
+        carModel.position.y = 0;
+        carModel.traverse(obj => { 
+          if(obj.isMesh) { 
+            obj.castShadow = true; 
+            obj.receiveShadow = true;
+          }
+        });
+        carGroup.add(carModel);
+      },
+      undefined,
+      () => {}
+    );
+
+    // Simulation State
+    const state = {
+      speed: 0,
+      distance: 0,
+      oilLevel: 1.0,
+      baseTemp: 25,
+      engineTemp: 25,
+      vibrationActive: false,
+      manualOilOverride: false,
+      manualOilValue: 1.0
+    };
+
+    const MAX_SPEED = 220;
+    const ACCEL_FORCE = 3.5;
+    const BRAKE_FORCE = 5.5;
+    const FRICTION = 0.45;
+    const TEMP_AMBIENT = 25;
+    const OIL_CONSUMPTION_RATE = 0.015;
+    
+    const speedEl = document.querySelector('#speed .gauge-value');
+    const distanceEl = document.querySelector('#distance .gauge-value');
+    const oilEl = document.querySelector('#oil .gauge-value');
+    const tempEl = document.querySelector('#temp .gauge-value');
+    const vibrationWarning = document.getElementById('vibration-warning');
+    
+    const accelBtn = document.getElementById('accelerate');
+    const brakeBtn = document.getElementById('brake');
+    const resetBtn = document.getElementById('reset-btn');
+    const oilRadios = document.querySelectorAll('input[name="oil"]');
+    
+    function updateUI() {
+      speedEl.innerHTML = `${Math.floor(state.speed)}<span class="gauge-unit">km/h</span>`;
+      distanceEl.innerHTML = `${state.distance.toFixed(1)}<span class="gauge-unit">km</span>`;
+      const oilPercent = Math.round(state.oilLevel * 100);
+      oilEl.innerHTML = `${oilPercent}<span class="gauge-unit">%</span>`;
+      tempEl.innerHTML = `${Math.round(state.engineTemp)}<span class="gauge-unit">°C</span>`;
+      
+      if (state.engineTemp > 100) tempEl.style.color = '#ff4444';
+      else if (state.engineTemp > 80) tempEl.style.color = '#ff8844';
+      else if (state.engineTemp > 60) tempEl.style.color = '#ffaa5c';
+      else tempEl.style.color = '#ff8a5c';
+      
+      vibrationWarning.style.display = state.vibrationActive ? 'block' : 'none';
+      
+      // Update engine panel vibration
+      updateEngineVibration(state.vibrationActive && state.speed > 20);
+      
+      if (!state.manualOilOverride) {
+        oilRadios.forEach(radio => {
+          if (state.oilLevel > 0.9) radio.checked = (radio.value === 'full');
+          else if (state.oilLevel > 0.65) radio.checked = (radio.value === 'low20');
+          else radio.checked = (radio.value === 'low50');
+        });
+      }
+    }
+
+    function computeEngineTemp() {
+      const distanceFactor = state.distance / 100;
+      let tempRise = distanceFactor * 80;
+      
+      let oilMultiplier = 1.0;
+      if (state.oilLevel <= 0.5) oilMultiplier = 1.5;
+      else if (state.oilLevel <= 0.8) oilMultiplier = 1.2;
+      
+      tempRise *= oilMultiplier;
+      
+      const speedBonus = (state.speed / MAX_SPEED) * 10;
+      
+      return TEMP_AMBIENT + tempRise + speedBonus;
+    }
+
+    function updateOilLevel() {
+      if (!state.manualOilOverride) {
+        const oilConsumption = (state.distance / 100) * OIL_CONSUMPTION_RATE;
+        state.oilLevel = Math.max(0.3, 1.0 - oilConsumption);
+      } else {
+        state.oilLevel = state.manualOilValue;
+      }
+    }
+
+    function updateVibrationStatus() {
+      state.vibrationActive = (state.oilLevel <= 0.5 && state.distance > 0.5);
+    }
+
+    function resetSimulation() {
+      state.speed = 0;
+      state.distance = 0;
+      state.oilLevel = 1.0;
+      state.engineTemp = TEMP_AMBIENT;
+      state.vibrationActive = false;
+      state.manualOilOverride = false;
+      state.manualOilValue = 1.0;
+      
+      carGroup.position.z = 0;
+      carGroup.rotation.x = 0;
+      carGroup.rotation.z = 0;
+      carGroup.position.x = 0;
+      carGroup.position.y = 0.85;
+      
+      document.querySelector('input[value="full"]').checked = true;
+      
+      stopEngineGif();
+      updateEngineVibration(false);
+      updateUI();
+    }
+
+    oilRadios.forEach(radio => {
+      radio.addEventListener('change', (e) => {
+        state.manualOilOverride = true;
+        const val = e.target.value;
+        if (val === 'full') state.manualOilValue = 1.0;
+        else if (val === 'low20') state.manualOilValue = 0.8;
+        else if (val === 'low50') state.manualOilValue = 0.5;
+        
+        state.oilLevel = state.manualOilValue;
+        state.engineTemp = computeEngineTemp();
+        updateVibrationStatus();
+        updateUI();
+      });
+    });
+
+    resetBtn.addEventListener('click', resetSimulation);
+
+    let accelPressed = false;
+    let brakePressed = false;
+    
+    accelBtn.addEventListener('mousedown', () => { accelPressed = true; });
+    accelBtn.addEventListener('mouseup', () => { accelPressed = false; });
+    accelBtn.addEventListener('mouseleave', () => { accelPressed = false; });
+    brakeBtn.addEventListener('mousedown', () => { brakePressed = true; });
+    brakeBtn.addEventListener('mouseup', () => { brakePressed = false; });
+    brakeBtn.addEventListener('mouseleave', () => { brakePressed = false; });
+    
+    accelBtn.addEventListener('touchstart', (e) => { e.preventDefault(); accelPressed = true; });
+    accelBtn.addEventListener('touchend', () => { accelPressed = false; });
+    brakeBtn.addEventListener('touchstart', (e) => { e.preventDefault(); brakePressed = true; });
+    brakeBtn.addEventListener('touchend', () => { brakePressed = false; });
+
+    let carOffsetZ = 0;
+    const MAX_CAR_OFFSET = 18;
+
+    function animate() {
+      requestAnimationFrame(animate);
+      
+      let acceleration = 0;
+      if (accelPressed) acceleration = ACCEL_FORCE;
+      if (brakePressed) acceleration -= BRAKE_FORCE;
+      
+      if (!accelPressed && !brakePressed) {
+        acceleration = -Math.sign(state.speed) * FRICTION;
+      }
+      
+      const wasMoving = state.speed > 0.5;
+      state.speed = Math.min(MAX_SPEED, Math.max(0, state.speed + acceleration));
+      const isMoving = state.speed > 0.5;
+      
+      if (!wasMoving && isMoving) {
+        playEngineGif();
+      } else if (wasMoving && !isMoving) {
+        stopEngineGif();
+      }
+      
+      const distanceDelta = (state.speed / 3600) * 0.8;
+      if (state.speed > 0.5) {
+        state.distance += distanceDelta;
+        
+        carOffsetZ += (state.speed * 0.003);
+        if (carOffsetZ > MAX_CAR_OFFSET) carOffsetZ = -MAX_CAR_OFFSET;
+      }
+      
+      carGroup.position.z = carOffsetZ;
+      
+      if (!state.manualOilOverride) {
+        updateOilLevel();
+      }
+      
+      state.engineTemp = computeEngineTemp();
+      updateVibrationStatus();
+      
+      if (state.speed > 5) {
+        if (accelPressed) {
+          carGroup.rotation.x = -0.03;
+        } else if (brakePressed) {
+          carGroup.rotation.x = 0.05;
+        } else {
+          carGroup.rotation.x = 0;
+        }
+      } else {
+        carGroup.rotation.x = 0;
+      }
+      
+      if (state.vibrationActive && state.speed > 20) {
+        const intensity = 0.04;
+        carGroup.position.x = Math.sin(Date.now() * 0.05) * intensity;
+        carGroup.position.y = 0.85 + Math.sin(Date.now() * 0.07) * intensity * 0.3;
+        carGroup.rotation.z = Math.sin(Date.now() * 0.06) * 0.015;
+      } else {
+        carGroup.position.x = 0;
+        carGroup.position.y = 0.85;
+        carGroup.rotation.z = 0;
+      }
+      
+      updateUI();
+      
+      controls.update();
+      renderer.render(scene, camera);
+    }
+    
+    animate();
+    updateUI();
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+  </script>
+</body>
+</html>
